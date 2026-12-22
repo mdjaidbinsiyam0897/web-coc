@@ -1,0 +1,39 @@
+name: Build for aaPanel
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build static dist
+        run: npm run build
+
+      - name: Archive dist folder
+        run: tar -czf web-coc-dist.tar.gz -C dist .
+
+      - name: Publish to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest-build >/dev/null 2>&1; then
+            gh release upload latest-build web-coc-dist.tar.gz --clobber
+          else
+            gh release create latest-build web-coc-dist.tar.gz --title "Latest aaPanel Build" --notes "Static dist build for aaPanel"
+          fi
