@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="tma/css/app.css" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://unpkg.com/@tonconnect/ui@2.0.9/dist/tonconnect-ui.min.js"></script>
+  <link rel="prefetch" href="/game.html" as="document" />
 </head>
 <body class="mode-pro">
   <div class="app-frame" id="appFrame">
@@ -308,6 +309,15 @@
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
       </button>
+    </div>
+
+    <div id="gameStage" class="game-stage hidden" aria-hidden="true">
+      <div id="gameStageHost" class="game-stage-host"></div>
+      <div id="gameStageLoader" class="game-stage-loader">
+        <div class="game-loader-ring"></div>
+        <div class="game-loader-title">Crown And Clans</div>
+        <div class="game-loader-sub">Loading Village...</div>
+      </div>
     </div>
 
     <div id="modalOverlay" class="sheet-overlay hidden">

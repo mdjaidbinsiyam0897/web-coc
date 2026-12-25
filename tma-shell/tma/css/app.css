@@ -811,3 +811,69 @@ body.mode-lite .switch-knob {
     box-shadow: none;
   }
 }
+
+.game-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  width: 100%;
+  height: 100dvh;
+  background: #0b111e;
+  overflow: hidden;
+}
+.game-stage-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.game-stage-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #0b111e;
+}
+.game-stage-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: radial-gradient(circle at 50% 38%, rgba(28, 43, 74, 0.96), #0b111e 72%);
+  transition: opacity 220ms ease, visibility 220ms ease;
+}
+.game-stage-loader.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.game-loader-ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 3px solid rgba(255, 224, 102, 0.22);
+  border-top-color: #ffd84d;
+  animation: gameSpin 0.78s linear infinite;
+}
+.game-loader-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: -0.01em;
+}
+.game-loader-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+@keyframes gameSpin {
+  to { transform: rotate(360deg); }
+}
+body.mode-lite .game-stage-loader {
+  background: #0b111e;
+  transition: opacity 100ms ease, visibility 100ms ease;
+}

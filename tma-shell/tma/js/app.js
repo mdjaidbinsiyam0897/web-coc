@@ -272,9 +272,77 @@ function openModal(html, tall = false, inPlace = false) {
   if ($('settingsOpenBtn')) $('settingsOpenBtn').classList.toggle('is-open', state.overlay === 'settings');
 }
 
+let gameLoaderTimer = null;
+
+function hideGameLoader() {
+  clearTimeout(gameLoaderTimer);
+  const loader = $('gameStageLoader');
+  if (loader) loader.classList.add('is-hidden');
+}
+
+function openGameStage() {
+  const stage = $('gameStage');
+  const host = $('gameStageHost');
+  const loader = $('gameStageLoader');
+  if (!stage || !host) return;
+  $('modalOverlay').classList.add('hidden');
+  if ($('settingsOpenBtn')) $('settingsOpenBtn').classList.remove('is-open');
+  if (loader) loader.classList.remove('is-hidden');
+  stage.classList.remove('hidden');
+  stage.setAttribute('aria-hidden', 'false');
+  const existing = $('gameStageFrame');
+  if (!existing) {
+    const iframe = document.createElement('iframe');
+    iframe.id = 'gameStageFrame';
+    iframe.className = 'game-stage-frame';
+    iframe.setAttribute('allow', 'autoplay; fullscreen; accelerometer; gyroscope');
+    iframe.setAttribute('allowfullscreen', 'true');
+    iframe.addEventListener('load', () => {
+      clearTimeout(gameLoaderTimer);
+      gameLoaderTimer = setTimeout(hideGameLoader, 240);
+    }, { once: true });
+    const gfx = userPrefs.mode === 'lite' ? '&gfx=lite' : '';
+    iframe.src = '/game.html?embed=1' + gfx;
+    host.innerHTML = '';
+    host.appendChild(iframe);
+  }
+  clearTimeout(gameLoaderTimer);
+  gameLoaderTimer = setTimeout(hideGameLoader, 4500);
+}
+
+function closeGameStage() {
+  clearTimeout(gameLoaderTimer);
+  const stage = $('gameStage');
+  const host = $('gameStageHost');
+  const loader = $('gameStageLoader');
+  if (stage) {
+    stage.classList.add('hidden');
+    stage.setAttribute('aria-hidden', 'true');
+  }
+  if (loader) loader.classList.remove('is-hidden');
+  if (host) {
+    const frame = $('gameStageFrame');
+    if (frame) {
+      try { frame.src = 'about:blank'; } catch (e) {}
+    }
+    host.innerHTML = '';
+  }
+}
+
+window.addEventListener('message', (ev) => {
+  if (!ev || !ev.data || typeof ev.data !== 'object') return;
+  if (ev.origin && window.location && ev.origin !== window.location.origin) return;
+  if (ev.data.type === 'cnc-game-ready') {
+    hideGameLoader();
+  } else if (ev.data.type === 'cnc-game-exit') {
+    if (state.overlay === 'play') closeActiveOverlay();
+  }
+});
+
 function hideOverlaysUI() {
   $('modalOverlay').classList.add('hidden');
   if ($('settingsOpenBtn')) $('settingsOpenBtn').classList.remove('is-open');
+  closeGameStage();
 }
 
 function copyStr(text, label) {
@@ -301,7 +369,7 @@ function shortAddr(addr) {
 }
 
 const TAB_ORDER = ['village', 'quests', 'wallet', 'clans'];
-const OVERLAY_ROUTES = ['deposit', 'swap', 'withdraw', 'settings'];
+const OVERLAY_ROUTES = ['deposit', 'swap', 'withdraw', 'settings', 'play'];
 
 function syncTelegramBackButton() {
   try {
@@ -353,6 +421,7 @@ function openOverlayRoute(kind, push = true) {
   else if (kind === 'swap') renderSwapSheet();
   else if (kind === 'withdraw') renderWithdrawSheet();
   else if (kind === 'settings') renderSettingsSheet();
+  else if (kind === 'play') openGameStage();
   if (push) {
     try { history.pushState({ tab: state.tab, overlay: kind }, '', '#' + kind); } catch (e) {}
   }
@@ -1236,11 +1305,7 @@ $('tonConnectBtn').addEventListener('click', () => handleWalletConnectClick(null
 
 $('playNowBtn').addEventListener('click', () => {
   GameSFX.play();
-  showToast('Launching Village...', 'info');
-  const gfx = userPrefs.mode === 'lite' ? '?gfx=lite' : '';
-  setTimeout(() => {
-    window.location.href = '/game.html' + gfx;
-  }, 160);
+  openOverlayRoute('play', true);
 });
 
 $('settingsOpenBtn').addEventListener('click', () => {
