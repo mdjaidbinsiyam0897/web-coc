@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Crown And Clans — Telegram Mini App</title>
+  <title>Clans Of Battle — Telegram Mini App</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,9 +15,9 @@
 </head>
 <body class="mode-pro">
   <div class="app-frame" id="appFrame">
-    <header class="tg-floating-brand" aria-label="Crown And Clans Verified">
+    <header class="tg-floating-brand" aria-label="Clans Of Battle Verified">
       <div class="inline-flex items-center justify-center gap-1.5 max-w-full">
-        <span class="brand-title-text truncate">Crown And Clans</span>
+        <span class="brand-title-text truncate">Clans Of Battle</span>
         <svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" aria-label="Telegram Verified">
           <path fill="#2AABEE" d="M12 1.75l2.58 1.98 3.24-.32 1.38 2.94 2.94 1.38-.32 3.24L23.8 13.55l-1.98 2.58.32 3.24-2.94 1.38-1.38 2.94-3.24-.32L12 25.35l-2.58-1.98-3.24.32-1.38-2.94-2.94-1.38.32-3.24L.2 13.55l1.98-2.58-.32-3.24 2.94-1.38 1.38-2.94 3.24.32L12 1.75z" transform="scale(0.88) translate(1.6, 0.2)"/>
           <path fill="#FFFFFF" d="M10.25 15.85L6.7 12.3l1.45-1.45 2.1 2.1 5.6-5.6 1.45 1.45-7.05 7.05z"/>
@@ -50,7 +50,7 @@
           <div class="flex items-center gap-2.5 pr-3">
             <img src="tma/images/icons/cp-coin.png" alt="CP" class="w-9 h-9 object-contain shrink-0 drop-shadow-[0_4px_10px_rgba(245,181,42,0.35)]" />
             <div class="min-w-0">
-              <div class="text-[10px] font-semibold text-slate-400">Crown Points (CP)</div>
+              <div class="text-[10px] font-semibold text-slate-400">Clans Points (CP)</div>
               <div id="homeCpVal" class="text-[16px] font-black text-white tabular-nums leading-tight">1,250</div>
             </div>
           </div>
@@ -186,7 +186,7 @@
             <img src="tma/images/icons/cp-coin.png" alt="CP" class="w-10 h-10 object-contain shrink-0" />
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
-                <span class="text-[11px] font-semibold text-slate-400">Crown Points</span>
+                <span class="text-[11px] font-semibold text-slate-400">Clans Points</span>
                 <span class="px-1.5 py-[1px] rounded-md text-[9.5px] font-bold bg-amber-400/15 text-amber-300 border border-amber-400/25">10 CP = 1 GRAM</span>
               </div>
               <div id="walletCpCard" class="text-base font-black text-white tabular-nums leading-tight mt-0.5">1,250 CP</div>
@@ -314,12 +314,17 @@
     <div id="gameStage" class="game-stage hidden" aria-hidden="true">
       <div id="gameStageHost" class="game-stage-host"></div>
       <div id="gameExitModal" class="game-exit-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameExitTitle">
-        <div class="game-exit-card">
-          <div class="game-exit-badge">
-            <img src="tma/images/icons/castle.png" alt="Village" class="w-10 h-10 object-contain" />
+        <div class="game-exit-sheet">
+          <div class="game-exit-handle"></div>
+          <div class="game-exit-head">
+            <div class="game-exit-badge">
+              <img src="tma/images/icons/castle.png" alt="Village" class="w-7 h-7 object-contain" />
+            </div>
+            <div class="game-exit-copy">
+              <h3 id="gameExitTitle" class="game-exit-title">Return to Lobby?</h3>
+              <p class="game-exit-desc">Your village progress is saved automatically.</p>
+            </div>
           </div>
-          <h3 id="gameExitTitle" class="game-exit-title">Leave Village?</h3>
-          <p class="game-exit-desc">Your village progress is saved automatically. Return to the Crown And Clans lobby?</p>
           <div class="game-exit-actions">
             <button id="gameExitStayBtn" type="button" class="game-exit-btn game-exit-stay">Stay</button>
             <button id="gameExitLeaveBtn" type="button" class="game-exit-btn game-exit-leave">Leave</button>

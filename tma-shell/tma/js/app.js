@@ -36,16 +36,24 @@ const GameSFX = {
     if (!this.hapticsEnabled) return;
     try {
       const tg = window.Telegram && window.Telegram.WebApp;
+      const impactStyle = kind === 'medium' ? 'heavy' : (kind === 'selection' ? 'light' : 'medium');
       if (tg && tg.HapticFeedback) {
-        if (kind === 'selection' && typeof tg.HapticFeedback.selectionChanged === 'function') {
-          tg.HapticFeedback.selectionChanged();
-        } else if ((kind === 'success' || kind === 'error' || kind === 'warning') && typeof tg.HapticFeedback.notificationOccurred === 'function') {
+        if ((kind === 'success' || kind === 'error' || kind === 'warning') && typeof tg.HapticFeedback.notificationOccurred === 'function') {
           tg.HapticFeedback.notificationOccurred(kind);
+        } else if (kind === 'selection' && typeof tg.HapticFeedback.selectionChanged === 'function') {
+          tg.HapticFeedback.selectionChanged();
         } else if (typeof tg.HapticFeedback.impactOccurred === 'function') {
-          tg.HapticFeedback.impactOccurred(kind === 'medium' ? 'medium' : 'light');
+          tg.HapticFeedback.impactOccurred(impactStyle);
         }
-      } else if (navigator.vibrate) {
-        navigator.vibrate(kind === 'success' || kind === 'medium' ? 16 : 9);
+      }
+      if (window.Telegram && window.Telegram.WebView && typeof window.Telegram.WebView.postEvent === 'function') {
+        const params = (kind === 'success' || kind === 'error' || kind === 'warning')
+          ? { type: 'notification', notification_type: kind }
+          : (kind === 'selection' ? { type: 'selection_change' } : { type: 'impact', impact_style: impactStyle });
+        window.Telegram.WebView.postEvent('web_app_trigger_haptic_feedback', false, params);
+      }
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(kind === 'error' ? [18, 28, 18] : (kind === 'success' || kind === 'medium' ? 18 : 11));
       }
     } catch (e) {}
   },
@@ -156,6 +164,121 @@ function spawnFloatReward(text, targetEl) {
   } catch (e) {}
 }
 
+
+const ApiClient = {
+  sessionToken: '',
+  csrfToken: '',
+  ready: false,
+  config: {
+    app_name: 'Clans Of Battle',
+    bot_username: 'CrownAndClansBot',
+    cp_per_gram: 10,
+    min_withdraw_gram: 100,
+    withdraw_fee_gram: 5,
+    withdraw_enabled: true
+  },
+  makeNonce() {
+    const arr = new Uint8Array(16);
+    if (window.crypto && window.crypto.getRandomValues) {
+      window.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+  },
+  formatLocalTime(utcInput) {
+    if (!utcInput) return 'Just now';
+    try {
+      const normalized = String(utcInput).includes('T') ? String(utcInput) : String(utcInput).replace(' ', 'T') + 'Z';
+      const d = new Date(normalized);
+      if (Number.isNaN(d.getTime())) return String(utcInput);
+      return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d);
+    } catch (e) {
+      return String(utcInput);
+    }
+  },
+  async verifyTelegram() {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (!tg || !tg.initData) return false;
+    try {
+      const res = await fetch('/api/v1/auth/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ initData: tg.initData })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok) return false;
+      this.sessionToken = data.session_token || '';
+      this.csrfToken = data.csrf_token || '';
+      this.ready = Boolean(this.sessionToken && this.csrfToken);
+      if (data.config) Object.assign(this.config, data.config);
+      if (data.user) {
+        state.cp = Number(data.user.points ?? state.cp);
+        state.gram = Number(data.user.balance ?? state.gram);
+        if (data.user.wallet_address) {
+          state.walletConnected = true;
+          state.walletAddress = data.user.wallet_address;
+        }
+        if (data.user.refer_id) {
+          state.referId = data.user.refer_id;
+          state.referralLink = 'https://t.me/' + this.config.bot_username + '?start=ref_' + data.user.refer_id;
+        }
+        if (typeof data.user.referred_count === 'number') state.invitedCount = data.user.referred_count;
+        if (data.user.village_save && !localStorage.getItem('crown-clan-save-v1')) {
+          try { localStorage.setItem('crown-clan-save-v1', JSON.stringify(data.user.village_save)); } catch (e) {}
+        }
+      }
+      if (Array.isArray(data.transactions) && data.transactions.length > 0) {
+        state.ledger = data.transactions.map((t) => ({
+          id: 'tx_' + t.id,
+          icon: t.asset === 'CP' ? 'tma/images/icons/cp-coin.png' : 'tma/images/icons/gram-coin.png',
+          title: String(t.type || 'Activity').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+          sub: (t.status || 'completed') + ' · ' + this.formatLocalTime(t.created_at),
+          amt: (t.type === 'withdraw' ? '-' : '+') + Number(t.amount).toFixed(t.asset === 'CP' ? 0 : 2) + ' ' + t.asset,
+          tone: t.type === 'withdraw' ? 'amber' : 'emerald'
+        }));
+      }
+      renderAll();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  },
+  async post(path, payload = {}) {
+    if (!this.ready) {
+      const ok = await this.verifyTelegram();
+      if (!ok) return null;
+    }
+    try {
+      const res = await fetch('/api/v1' + path, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Session-Token': this.sessionToken,
+          'X-CSRF-Token': this.csrfToken,
+          'X-Request-Nonce': this.makeNonce(),
+          'X-Request-Timestamp': String(Math.floor(Date.now() / 1000))
+        },
+        body: JSON.stringify(payload)
+      });
+      return await res.json().catch(() => null);
+    } catch (e) {
+      return null;
+    }
+  },
+  syncVillageToServer() {
+    if (!this.ready) return;
+    try {
+      const raw = localStorage.getItem('crown-clan-save-v1');
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      this.post('/village/sync', { village_save: parsed }).catch(() => {});
+    } catch (e) {}
+  }
+};
+
 const REFERRAL_LINK = 'https://t.me/CrownAndClansBot?start=ref_siyam';
 
 const FLAG_SVGS = {
@@ -201,7 +324,7 @@ const state = {
   ],
   unlocks: [
     { id: 'u_builder', icon: 'tma/images/icons/castle.png', title: '3rd Builder Boost (7d)', desc: '2x faster village upgrades', cost: 250, cur: 'GRAM', label: '250 GRAM', owned: false },
-    { id: 'u_shield', icon: 'tma/images/icons/swords.png', title: 'Golden Village Shield', desc: '+25% Raid Crown Points', cost: 400, cur: 'GRAM', label: '400 GRAM', owned: false },
+    { id: 'u_shield', icon: 'tma/images/icons/swords.png', title: 'Golden Village Shield', desc: '+25% Raid Clans Points', cost: 400, cur: 'GRAM', label: '400 GRAM', owned: false },
     { id: 'u_royal', icon: 'tma/images/icons/medal.png', title: 'Royal Chief Pass', desc: 'VIP badge & exclusive quests', cost: 800, cur: 'CP', label: '800 CP', owned: false }
   ],
   ledger: [
@@ -346,7 +469,7 @@ function openGameStage() {
   closeGameExitModal();
   $('modalOverlay').classList.add('hidden');
   if ($('settingsOpenBtn')) $('settingsOpenBtn').classList.remove('is-open');
-  setTelegramHeaderTheme('#1a3b0f', '#1a3b0f');
+  setTelegramHeaderTheme('#0e1627', '#0b111e');
   stage.classList.remove('hidden');
   stage.setAttribute('aria-hidden', 'false');
   const existing = $('gameStageFrame');
@@ -364,6 +487,7 @@ function openGameStage() {
 }
 
 function closeGameStage() {
+  ApiClient.syncVillageToServer();
   gameExitApproved = false;
   closeGameExitModal();
   const stage = $('gameStage');
@@ -846,7 +970,7 @@ function renderSwapSheet() {
 
       '<div class="rounded-2xl bg-slate-950/80 border border-white/10 p-3.5 space-y-2.5">' +
         '<div class="flex items-center justify-between text-[11px]">' +
-          '<span class="text-slate-400 font-semibold">Crown Points to Convert</span>' +
+          '<span class="text-slate-400 font-semibold">Clans Points to Convert</span>' +
           '<span class="text-slate-300">Available: <strong class="text-amber-300">' + state.cp.toLocaleString() + ' CP</strong></span>' +
         '</div>' +
         '<div class="flex items-center gap-2">' +
@@ -1378,12 +1502,12 @@ $('inviteFriendsBtn').addEventListener('click', () => copyStr(REFERRAL_LINK, 'In
 let shareInviteBusy = false;
 
 function fallbackShareInvite() {
-  const text = encodeURIComponent('Join me in Crown And Clans! Build your village, raid & earn GRAM rewards:');
+  const text = encodeURIComponent('Join me in Clans Of Battle! Build your village, raid & earn GRAM rewards:');
   const shareUrl = 'https://t.me/share/url?url=' + encodeURIComponent(REFERRAL_LINK) + '&text=' + text;
   if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.openTelegramLink === 'function') {
     window.Telegram.WebApp.openTelegramLink(shareUrl);
   } else if (navigator.share) {
-    navigator.share({ title: 'Crown And Clans', text: 'Join me in Crown And Clans!', url: REFERRAL_LINK }).catch(() => {});
+    navigator.share({ title: 'Clans Of Battle', text: 'Join me in Clans Of Battle!', url: REFERRAL_LINK }).catch(() => {});
   } else {
     window.open(shareUrl, '_blank', 'noopener,noreferrer');
   }
@@ -1396,13 +1520,8 @@ $('shareInviteBtn').addEventListener('click', async () => {
   if (tg && typeof tg.shareMessage === 'function' && tg.initData) {
     shareInviteBusy = true;
     try {
-      const res = await fetch('/api/prepare-invite.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ initData: tg.initData })
-      });
-      const data = await res.json().catch(() => null);
+      const data = await ApiClient.post('/invite/prepare', {});
+      const res = { ok: Boolean(data && data.ok) };
       if (res.ok && data && data.ok && data.id) {
         tg.shareMessage(data.id, (sent) => {
           if (sent) {
@@ -1510,3 +1629,4 @@ try {
 
 initTonConnect();
 renderAll();
+ApiClient.verifyTelegram();

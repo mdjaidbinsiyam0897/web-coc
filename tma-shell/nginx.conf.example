@@ -1,0 +1,17 @@
+location ~* ^/(\.env|\.git|\.htaccess|nginx\.conf\.example|README\.md) {
+    deny all;
+    return 403;
+}
+
+location ~* ^/(app|routes|database|storage)/ {
+    deny all;
+    return 403;
+}
+
+location ^~ /api/ {
+    try_files $uri $uri/ /api/index.php?$query_string;
+}
+
+location / {
+    try_files $uri $uri/ /index.html;
+}

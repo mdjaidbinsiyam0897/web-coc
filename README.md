@@ -1,31 +1,61 @@
-# Crown & Clan
+# Clans Of Battle
 
-**[Play now in your browser](https://coc.teozeng.dev)** · Desktop and mobile · No account required
+[![PHP](https://img.shields.io/badge/PHP-8.3-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net/)
+[![MySQL](https://img.shields.io/badge/MySQL-InnoDB%20utf8mb4-4479A1?style=flat-square&logo=mysql&logoColor=white)](https://www.mysql.com/)
+[![Telegram Mini App](https://img.shields.io/badge/Telegram-Mini%20App-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://core.telegram.org/bots/webapps)
 
-Can your village survive your own army? Build your defenses, train a raiding party, and put both to the test in practice mode. Then take on the campaign and replay your best attacks.
+**Author:** MD Jaid Bin Siyam  
+**Domain:** `https://clash-of-clans.sobarpay.co`
 
-Progress saves in your browser on each device.
+## Overview
 
-**Collaborators welcome!** [Join Teo’s Browser Games on Discord](https://discord.gg/zAMzkMEWF6), then head to [#web-coc](https://discord.com/channels/1584071860339871786/1584072031475863652) to share village layouts, test raids, or work on new features.
+Unified single-domain Telegram Mini App (**Clans Of Battle**) integrated with the browser strategy engine (`web-coc`) and a zero-install PHP 8.3 MVC/HMVC API backend (`/api/v1/*` and `/api/cron`) backed by a consolidated 5-table MySQL/InnoDB schema.
 
-## Town Hall 18
+## Changelog
 
-<table>
-  <tr><th>Desktop</th><th>Mobile</th></tr>
-  <tr>
-    <td width="78%"><img src="docs/screenshots/village-desktop.jpg" alt="Town Hall 18 village and main menu on desktop"></td>
-    <td width="22%"><img src="docs/screenshots/village-mobile.jpg" alt="Town Hall 18 village and touch controls on mobile"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/raid-desktop.jpg" alt="A practice raid on the Town Hall 18 village on desktop"></td>
-    <td><img src="docs/screenshots/raid-mobile.jpg" alt="A practice raid with the mobile troop deployment bar"></td>
-  </tr>
-</table>
+- Rebranded Mini App and backend configuration to **Clans Of Battle** with **Clans Points (CP)** and **GRAM** economy.
+- Added zero-install PHP 8.3 MVC backend under `api/`, `app/`, `routes/`, and `database/schema.sql`.
+- Implemented Telegram `initData` HMAC-SHA256 verification, server-side sessions, CSRF tokens, one-time request nonces, UTC timestamp checks, and sliding-window rate limiting.
+- Added 1-hour atomic file caching under `storage/logs/cache/` and non-blocking `/api/cron` with a 50-second execution guard and automatic IP blocking for repeat spam.
+- Restored dark top header during gameplay, redesigned the compact bottom-sheet exit confirmation, fixed Android haptic feedback, and connected native Telegram `shareMessage` invites via `/api/v1/invite/prepare`.
 
-## Run locally
+## Project Structure
 
-With Node.js 24, run `npm ci` and `npm run dev`, then open [localhost:5173](http://localhost:5173).
+```text
+tma-shell/
+├── .env.example
+├── .htaccess
+├── nginx.conf.example
+├── index.html
+├── tonconnect-manifest.json
+├── api/
+│   └── index.php
+├── app/
+│   ├── Controllers/
+│   ├── Core/
+│   ├── Middleware/
+│   └── Models/
+├── database/
+│   └── schema.sql
+├── routes/
+│   └── api.php
+├── storage/
+│   └── logs/
+│       ├── cache/
+│       └── ratelimit/
+└── tma/
+    ├── css/app.css
+    ├── js/app.js
+    └── js/game-bridge.js
+```
 
-[Contribute](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/QA.md) · [Releases](docs/RELEASE-VERIFICATION.md) · [All docs](docs/README.md)
+## Setup & Deployment
 
-Independent educational fan project. Clash of Clans assets and trademarks belong to Supercell. No project-wide open-source license has been granted. Do not assume permission to redistribute code or artwork.
+1. Import `database/schema.sql` into your MySQL database via phpMyAdmin or MySQL CLI.
+2. Create `/www/wwwroot/clash-of-clans.sobarpay.co/.env` from `.env.example` with your MySQL credentials, `BOT_TOKEN`, `BOT_USERNAME`, and a 64-character hex `APP_KEY` (`chmod 600 .env`).
+3. Add the rules from `nginx.conf.example` into your aaPanel site Nginx configuration and reload Nginx.
+4. Schedule a 1-minute system cron calling `curl -sS https://clash-of-clans.sobarpay.co/api/cron >/dev/null 2>&1`.
+
+---
+
+*Developed and maintained by **MD Jaid Bin Siyam**.*
