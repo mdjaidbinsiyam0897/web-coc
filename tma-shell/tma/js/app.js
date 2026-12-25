@@ -272,22 +272,39 @@ function openModal(html, tall = false, inPlace = false) {
   if ($('settingsOpenBtn')) $('settingsOpenBtn').classList.toggle('is-open', state.overlay === 'settings');
 }
 
-let gameLoaderTimer = null;
+let gameCacheWarmed = false;
 
-function hideGameLoader() {
-  clearTimeout(gameLoaderTimer);
-  const loader = $('gameStageLoader');
-  if (loader) loader.classList.add('is-hidden');
+function warmGameCache() {
+  if (gameCacheWarmed) return;
+  gameCacheWarmed = true;
+  try {
+    fetch('/game.html', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.text() : ''))
+      .then((html) => {
+        if (!html) return;
+        const urls = new Set();
+        const re = /(?:src|href)=["']([^"']+\.(?:js|css|mjs)(?:\?[^"']*)?)["']/gi;
+        let m;
+        while ((m = re.exec(html)) !== null) {
+          const u = m[1];
+          if (u && !u.startsWith('http') && !u.startsWith('//')) {
+            urls.add(u.startsWith('/') ? u : '/' + u.replace(/^\.\//, ''));
+          }
+        }
+        urls.forEach((u) => {
+          fetch(u, { credentials: 'same-origin' }).catch(() => {});
+        });
+      })
+      .catch(() => {});
+  } catch (e) {}
 }
 
 function openGameStage() {
   const stage = $('gameStage');
   const host = $('gameStageHost');
-  const loader = $('gameStageLoader');
   if (!stage || !host) return;
   $('modalOverlay').classList.add('hidden');
   if ($('settingsOpenBtn')) $('settingsOpenBtn').classList.remove('is-open');
-  if (loader) loader.classList.remove('is-hidden');
   stage.classList.remove('hidden');
   stage.setAttribute('aria-hidden', 'false');
   const existing = $('gameStageFrame');
@@ -297,29 +314,20 @@ function openGameStage() {
     iframe.className = 'game-stage-frame';
     iframe.setAttribute('allow', 'autoplay; fullscreen; accelerometer; gyroscope');
     iframe.setAttribute('allowfullscreen', 'true');
-    iframe.addEventListener('load', () => {
-      clearTimeout(gameLoaderTimer);
-      gameLoaderTimer = setTimeout(hideGameLoader, 240);
-    }, { once: true });
     const gfx = userPrefs.mode === 'lite' ? '&gfx=lite' : '';
     iframe.src = '/game.html?embed=1' + gfx;
     host.innerHTML = '';
     host.appendChild(iframe);
   }
-  clearTimeout(gameLoaderTimer);
-  gameLoaderTimer = setTimeout(hideGameLoader, 4500);
 }
 
 function closeGameStage() {
-  clearTimeout(gameLoaderTimer);
   const stage = $('gameStage');
   const host = $('gameStageHost');
-  const loader = $('gameStageLoader');
   if (stage) {
     stage.classList.add('hidden');
     stage.setAttribute('aria-hidden', 'true');
   }
-  if (loader) loader.classList.remove('is-hidden');
   if (host) {
     const frame = $('gameStageFrame');
     if (frame) {
@@ -332,9 +340,7 @@ function closeGameStage() {
 window.addEventListener('message', (ev) => {
   if (!ev || !ev.data || typeof ev.data !== 'object') return;
   if (ev.origin && window.location && ev.origin !== window.location.origin) return;
-  if (ev.data.type === 'cnc-game-ready') {
-    hideGameLoader();
-  } else if (ev.data.type === 'cnc-game-exit') {
+  if (ev.data.type === 'cnc-game-exit') {
     if (state.overlay === 'play') closeActiveOverlay();
   }
 });
