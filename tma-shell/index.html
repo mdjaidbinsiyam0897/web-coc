@@ -313,6 +313,19 @@
 
     <div id="gameStage" class="game-stage hidden" aria-hidden="true">
       <div id="gameStageHost" class="game-stage-host"></div>
+      <div id="gameExitModal" class="game-exit-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameExitTitle">
+        <div class="game-exit-card">
+          <div class="game-exit-badge">
+            <img src="tma/images/icons/castle.png" alt="Village" class="w-10 h-10 object-contain" />
+          </div>
+          <h3 id="gameExitTitle" class="game-exit-title">Leave Village?</h3>
+          <p class="game-exit-desc">Your village progress is saved automatically. Return to the Crown And Clans lobby?</p>
+          <div class="game-exit-actions">
+            <button id="gameExitStayBtn" type="button" class="game-exit-btn game-exit-stay">Stay</button>
+            <button id="gameExitLeaveBtn" type="button" class="game-exit-btn game-exit-leave">Leave</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div id="modalOverlay" class="sheet-overlay hidden">

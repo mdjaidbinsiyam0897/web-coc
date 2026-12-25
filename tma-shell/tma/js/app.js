@@ -273,6 +273,16 @@ function openModal(html, tall = false, inPlace = false) {
 }
 
 let gameCacheWarmed = false;
+let gameExitApproved = false;
+
+function setTelegramHeaderTheme(headerHex, bgHex) {
+  try {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (!tg || typeof tg.isVersionAtLeast !== 'function' || !tg.isVersionAtLeast('6.1')) return;
+    if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor(headerHex);
+    if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor(bgHex);
+  } catch (e) {}
+}
 
 function warmGameCache() {
   if (gameCacheWarmed) return;
@@ -299,12 +309,44 @@ function warmGameCache() {
   } catch (e) {}
 }
 
+function isGameExitModalOpen() {
+  const m = $('gameExitModal');
+  return Boolean(m && !m.classList.contains('hidden'));
+}
+
+function openGameExitModal() {
+  const m = $('gameExitModal');
+  if (!m) return;
+  GameSFX.modal();
+  try {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (userPrefs.haptics && tg && tg.HapticFeedback && typeof tg.HapticFeedback.impactOccurred === 'function') {
+      tg.HapticFeedback.impactOccurred('medium');
+    }
+  } catch (e) {}
+  m.classList.remove('hidden');
+}
+
+function closeGameExitModal() {
+  const m = $('gameExitModal');
+  if (m) m.classList.add('hidden');
+}
+
+function confirmLeaveGame() {
+  gameExitApproved = true;
+  closeGameExitModal();
+  closeActiveOverlay();
+}
+
 function openGameStage() {
   const stage = $('gameStage');
   const host = $('gameStageHost');
   if (!stage || !host) return;
+  gameExitApproved = false;
+  closeGameExitModal();
   $('modalOverlay').classList.add('hidden');
   if ($('settingsOpenBtn')) $('settingsOpenBtn').classList.remove('is-open');
+  setTelegramHeaderTheme('#1a3b0f', '#1a3b0f');
   stage.classList.remove('hidden');
   stage.setAttribute('aria-hidden', 'false');
   const existing = $('gameStageFrame');
@@ -322,12 +364,15 @@ function openGameStage() {
 }
 
 function closeGameStage() {
+  gameExitApproved = false;
+  closeGameExitModal();
   const stage = $('gameStage');
   const host = $('gameStageHost');
   if (stage) {
     stage.classList.add('hidden');
     stage.setAttribute('aria-hidden', 'true');
   }
+  setTelegramHeaderTheme('#0e1627', '#0b111e');
   if (host) {
     const frame = $('gameStageFrame');
     if (frame) {
@@ -341,7 +386,7 @@ window.addEventListener('message', (ev) => {
   if (!ev || !ev.data || typeof ev.data !== 'object') return;
   if (ev.origin && window.location && ev.origin !== window.location.origin) return;
   if (ev.data.type === 'cnc-game-exit') {
-    if (state.overlay === 'play') closeActiveOverlay();
+    if (state.overlay === 'play') openGameExitModal();
   }
 });
 
@@ -448,6 +493,12 @@ function closeActiveOverlay() {
 }
 
 window.addEventListener('popstate', (ev) => {
+  if (state.overlay === 'play' && !gameExitApproved) {
+    try { history.pushState({ tab: state.tab, overlay: 'play' }, '', '#play'); } catch (e) {}
+    if (!isGameExitModalOpen()) openGameExitModal();
+    syncTelegramBackButton();
+    return;
+  }
   const hash = (window.location.hash || '#village').replace('#', '');
   const st = ev.state || {};
   if (OVERLAY_ROUTES.includes(hash)) {
@@ -1324,8 +1375,9 @@ $('copyWalletBtn').addEventListener('click', () => {
   copyStr(state.walletAddress, 'Wallet address');
 });
 $('inviteFriendsBtn').addEventListener('click', () => copyStr(REFERRAL_LINK, 'Invite link'));
-$('shareInviteBtn').addEventListener('click', () => {
-  GameSFX.claim();
+let shareInviteBusy = false;
+
+function fallbackShareInvite() {
   const text = encodeURIComponent('Join me in Crown And Clans! Build your village, raid & earn GRAM rewards:');
   const shareUrl = 'https://t.me/share/url?url=' + encodeURIComponent(REFERRAL_LINK) + '&text=' + text;
   if (window.Telegram && window.Telegram.WebApp && typeof window.Telegram.WebApp.openTelegramLink === 'function') {
@@ -1335,7 +1387,58 @@ $('shareInviteBtn').addEventListener('click', () => {
   } else {
     window.open(shareUrl, '_blank', 'noopener,noreferrer');
   }
+}
+
+$('shareInviteBtn').addEventListener('click', async () => {
+  if (shareInviteBusy) return;
+  GameSFX.claim();
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (tg && typeof tg.shareMessage === 'function' && tg.initData) {
+    shareInviteBusy = true;
+    try {
+      const res = await fetch('/api/prepare-invite.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ initData: tg.initData })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && data.ok && data.id) {
+        tg.shareMessage(data.id, (sent) => {
+          if (sent) {
+            GameSFX.claim();
+            showToast('Invite sent to chat!', 'success');
+          }
+        });
+        shareInviteBusy = false;
+        return;
+      }
+    } catch (e) {}
+    shareInviteBusy = false;
+  }
+  fallbackShareInvite();
 });
+
+if ($('gameExitStayBtn')) {
+  $('gameExitStayBtn').addEventListener('click', () => {
+    GameSFX.tap();
+    closeGameExitModal();
+  });
+}
+if ($('gameExitLeaveBtn')) {
+  $('gameExitLeaveBtn').addEventListener('click', () => {
+    GameSFX.tap();
+    confirmLeaveGame();
+  });
+}
+if ($('gameExitModal')) {
+  $('gameExitModal').addEventListener('click', (e) => {
+    if (e.target === $('gameExitModal')) {
+      GameSFX.tap();
+      closeGameExitModal();
+    }
+  });
+}
 
 function requestTelegramFullscreen(tg) {
   try {
@@ -1357,8 +1460,14 @@ try {
 
     if (tg.BackButton && typeof tg.BackButton.onClick === 'function') {
       tg.BackButton.onClick(() => {
-        if (state.overlay) closeActiveOverlay();
-        else if (state.tab !== 'village') navigateToTab('village', true);
+        if (state.overlay === 'play') {
+          if (isGameExitModalOpen()) closeGameExitModal();
+          else openGameExitModal();
+        } else if (state.overlay) {
+          closeActiveOverlay();
+        } else if (state.tab !== 'village') {
+          navigateToTab('village', true);
+        }
       });
     }
 
