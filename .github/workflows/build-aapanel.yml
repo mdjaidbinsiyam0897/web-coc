@@ -1,6 +1,8 @@
 name: Build for aaPanel
 
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -22,10 +24,35 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build static dist
+      - name: Build static web-coc dist
         run: npm run build
 
-      - name: Archive dist folder
+      - name: Merge Crown And Clans TMA + Inject Telegram Game Bridge
+        run: |
+          mv dist/index.html dist/game.html
+          python3 - << 'PY'
+          p = "dist/game.html"
+          html = open(p, "r", encoding="utf-8").read()
+          tg_tag = '    <script src="https://telegram.org/js/telegram-web-app.js"></script>\n  </head>'
+          bridge_tag = '    <script src="/tma/js/game-bridge.js"></script>\n  </body>'
+          if "telegram-web-app.js" not in html:
+              html = html.replace("</head>", tg_tag, 1)
+          if "game-bridge.js" not in html:
+              html = html.replace("</body>", bridge_tag, 1)
+          open(p, "w", encoding="utf-8").write(html)
+          PY
+          cp -r tma-shell/. dist/
+          cat << 'SW' > dist/sw.js
+          self.addEventListener('install', () => self.skipWaiting());
+          self.addEventListener('activate', (e) => {
+            e.waitUntil(
+              caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k))))
+                .then(() => self.registration.unregister())
+            );
+          });
+          SW
+
+      - name: Archive unified dist folder
         run: tar -czf web-coc-dist.tar.gz -C dist .
 
       - name: Publish to GitHub Release
@@ -35,5 +62,5 @@ jobs:
           if gh release view latest-build >/dev/null 2>&1; then
             gh release upload latest-build web-coc-dist.tar.gz --clobber
           else
-            gh release create latest-build web-coc-dist.tar.gz --title "Latest aaPanel Build" --notes "Static dist build for aaPanel"
+            gh release create latest-build web-coc-dist.tar.gz --title "Latest aaPanel Build" --notes "Unified Crown And Clans TMA + web-coc static build for aaPanel"
           fi
